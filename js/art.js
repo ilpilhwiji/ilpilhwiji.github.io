@@ -2,11 +2,21 @@
 // 그림: 계절 색, 배경 산수화, 꽃, 붓 획, 등장인물
 const TAU = Math.PI * 2, R = Math.random;
 const rnd = (a, b) => a + R() * (b - a), clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t;
+// 계절 넷과 때 셋(아침, 노을, 밤). PAL[때 * 4 + 계절]
+const TIME = ['아침', '노을', '밤'];
 const PAL = [
   { n: '봄', sub: '매화 피는 골짜기', sky: '#f7d6cc', low: '#f3c4bb', far: '#e6a9a8', mid: '#c98189', near: '#8d4a5a', ink: '#231a20', ac: '#d3301f', f1: '#e02f52', f2: '#fff3f0', sun: '#d3301f', skin: '#fbeedd' },
   { n: '여름', sub: '연꽃 뜬 깊은 못', sky: '#b5e0cf', low: '#8fcdba', far: '#7dbfad', mid: '#4b9d8f', near: '#1f6560', ink: '#10211f', ac: '#d3301f', f1: '#f07c9c', f2: '#fff1ea', sun: '#f6f0d2', skin: '#fbeedd' },
-  { n: '가을', sub: '단풍 타는 재', sky: '#f6c55c', low: '#efac42', far: '#e39439', mid: '#c26a2a', near: '#823b20', ink: '#24150e', ac: '#b81f1a', f1: '#c9271a', f2: '#f7e08a', sun: '#c9271a', skin: '#fbeedd' },
-  { n: '겨울', sub: '달빛 언 봉우리', sky: '#24376a', low: '#1b2a55', far: '#3a4f86', mid: '#54699f', near: '#131d3e', ink: '#f1f1ee', ac: '#ff5a3c', f1: '#ff5a3c', f2: '#f3d27a', sun: '#f3e7bd', skin: '#1b2a55' }
+  { n: '가을', sub: '단풍 드는 재', sky: '#f6d98a', low: '#efc266', far: '#e3a352', mid: '#c27a38', near: '#823b20', ink: '#24150e', ac: '#b81f1a', f1: '#c9271a', f2: '#fff0b8', sun: '#fff6dc', skin: '#fbeedd' },
+  { n: '겨울', sub: '서리 앉은 새벽 봉우리', sky: '#dcebf2', low: '#c3dbe8', far: '#a9c6d8', mid: '#7fa3bb', near: '#3f6178', ink: '#16232d', ac: '#d3301f', f1: '#d3301f', f2: '#3b86b0', sun: '#ffe9a8', skin: '#fbeedd' },
+  { n: '봄', sub: '꽃잎이 불붙는 저녁', sky: '#f79a7b', low: '#e8786f', far: '#c75f72', mid: '#93466b', near: '#4f2547', ink: '#22101f', ac: '#a30f2a', f1: '#ffe3e6', f2: '#c8173f', sun: '#fff0b8', skin: '#fbeedd' },
+  { n: '여름', sub: '해가 잠기는 못', sky: '#ffb37a', low: '#e98a86', far: '#b9708f', mid: '#6d5a8e', near: '#2f3566', ink: '#14152b', ac: '#b3122b', f1: '#ff6f95', f2: '#fff1ea', sun: '#fff3c4', skin: '#fbeedd' },
+  { n: '가을', sub: '온 들이 타는 때', sky: '#ef6b3a', low: '#cf4a30', far: '#a93a2e', mid: '#74262c', near: '#3f1420', ink: '#1d0a10', ac: '#ffe08a', f1: '#ffcf4d', f2: '#fff0d0', sun: '#ffd76b', skin: '#fbeedd' },
+  { n: '겨울', sub: '눈밭에 번진 노을', sky: '#f3b9b5', low: '#d79bb4', far: '#b184ae', mid: '#7c6a9e', near: '#3d3b6b', ink: '#1a1733', ac: '#c2183c', f1: '#d7263d', f2: '#fffafc', sun: '#ff8a5c', skin: '#fbeedd' },
+  { n: '봄', sub: '꽃그늘에 뜬 달', sky: '#2b2149', low: '#3a2a56', far: '#4f3a6b', mid: '#6f5185', near: '#1a1330', ink: '#f6eef2', ac: '#ff6b6b', f1: '#ff8fb0', f2: '#ffe9f0', sun: '#fff0c8', skin: '#2b2149', dark: 1 },
+  { n: '여름', sub: '반딧불 도는 못', sky: '#0d3340', low: '#0a2733', far: '#1c5560', mid: '#2f7a7c', near: '#061a22', ink: '#eef6ef', ac: '#ff6a4d', f1: '#ff9db8', f2: '#eafff4', sun: '#f4f0cf', skin: '#0d3340', dark: 1 },
+  { n: '가을', sub: '도깨비불 켜진 재', sky: '#2e1a24', low: '#23131c', far: '#55303a', mid: '#7d4740', near: '#160b12', ink: '#f7ecdd', ac: '#ff7a3c', f1: '#ff8a3a', f2: '#ffd46b', sun: '#ffdf9a', skin: '#2e1a24', dark: 1 },
+  { n: '겨울', sub: '달빛 언 봉우리', sky: '#24376a', low: '#1b2a55', far: '#3a4f86', mid: '#54699f', near: '#131d3e', ink: '#f1f1ee', ac: '#ff5a3c', f1: '#ff5a3c', f2: '#f3d27a', sun: '#f3e7bd', skin: '#1b2a55', dark: 1 }
 ];
 
 // 물결치는 닫힌 덩어리
@@ -46,6 +56,7 @@ function pine(c, x, y, s, ink, leaf) {
   }
 }
 function drawFlower(c, k, x, y, r, p, rot = R() * TAU) {
+  k %= 4;
   c.save(); c.translate(x, y); c.rotate(rot);
   if (k === 0) { // 매화
     const w = R() < .3; c.fillStyle = w ? p.f2 : p.f1;
@@ -71,11 +82,14 @@ function drawFlower(c, k, x, y, r, p, rot = R() * TAU) {
 function grain(c, W, H, ink) {
   for (let i = 0; i < W * H / 260; i++) { const x = R() * W, y = R() * H, a = R() * TAU, l = rnd(3, 16); c.strokeStyle = R() < .5 ? hexA(ink, .05) : '#ffffff12'; c.lineWidth = rnd(.4, 1.2); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + Math.cos(a) * l, y + Math.sin(a) * l, x + Math.cos(a + .6) * l * 1.6, y + Math.sin(a + .6) * l * 1.6); c.stroke(); }
 }
-function drawScene(c, W, H, k) {
-  const p = PAL[k];
+function drawScene(c, W, H, kk) {
+  const p = PAL[kk], k = kk % 4, tm = kk / 4 | 0;
   let g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, p.sky); g.addColorStop(1, p.low); c.fillStyle = g; c.fillRect(0, 0, W, H);
-  const sx = W * [.74, .24, .7, .3][k], sy = H * .15, sr = Math.min(W, H) * .1;
-  c.globalAlpha = .8; c.fillStyle = p.sun; c.beginPath(); c.arc(sx, sy, sr, 0, TAU); c.fill(); c.globalAlpha = 1;
+  const sx = W * [.74, .24, .7, .3][k], sy = H * [.15, .215, .13][tm], sr = Math.min(W, H) * [.1, .17, .085][tm];
+  if (tm) { const h = c.createRadialGradient(sx, sy, sr * .6, sx, sy, sr * 3.4); h.addColorStop(0, hexA(p.sun, tm === 1 ? .6 : .28)); h.addColorStop(1, hexA(p.sun, 0)); c.fillStyle = h; c.fillRect(0, 0, W, H * .8); }
+  if (tm === 2) { c.fillStyle = p.sun; for (let i = 0; i < 70; i++) { c.globalAlpha = rnd(.25, .9); c.beginPath(); c.arc(R() * W, R() * H * .27, rnd(.5, 1.6), 0, TAU); c.fill(); } }
+  c.globalAlpha = tm === 1 ? .95 : .85; c.fillStyle = p.sun; c.beginPath(); if (tm === 2 && k < 3) { c.arc(sx, sy, sr, -2.2, 1.5); c.quadraticCurveTo(sx + sr * .95, sy - sr * .1, sx + Math.cos(-2.2) * sr, sy + Math.sin(-2.2) * sr); } else c.arc(sx, sy, sr, 0, TAU); c.fill(); c.globalAlpha = 1;
+  if (tm === 1) for (let i = 0; i < 6; i++) { c.fillStyle = hexA(i % 2 ? p.far : p.sun, .32); c.beginPath(); c.ellipse(R() * W, H * rnd(.04, .24), W * rnd(.12, .34), rnd(2, 5), 0, 0, TAU); c.fill(); }
   ridge(c, W, H * .27, H * .09, 2.1 + k * 3, p.far, p.far, H);
   ridge(c, W, H * .335, H * .075, 5.3 + k * 1.9, hexA(p.mid, .65).slice(0, 7), p.mid, H, 1.15);
   // 아래쪽 모서리 장식
@@ -145,7 +159,7 @@ function drawHero(c, x, y, o) {
   c.fillStyle = '#fff6e4'; c.beginPath(); c.moveTo(-4.5, -30); c.quadraticCurveTo(-7, -40, 0, -50); c.quadraticCurveTo(7, -40, 4.5, -30); c.fill(); c.fillStyle = dark; c.beginPath(); c.moveTo(-5.4, -38); c.quadraticCurveTo(-4, -44, 0, -51); c.quadraticCurveTo(4, -44, 5.4, -38); c.quadraticCurveTo(0, -35, -5.4, -38); c.fill(); c.restore();
   // 도포
   c.fillStyle = dark; c.strokeStyle = line; c.lineWidth = 1.6;
-  c.beginPath(); c.moveTo(-6, -8 + b); c.quadraticCurveTo(-13, 4, -13 - (dash ? 7 : 0), 17); c.quadraticCurveTo(0, 21, 12, 16); c.quadraticCurveTo(11, 3, 6, -8 + b); c.closePath(); c.fill(); if (p === PAL[3]) c.stroke();
+  c.beginPath(); c.moveTo(-6, -8 + b); c.quadraticCurveTo(-13, 4, -13 - (dash ? 7 : 0), 17); c.quadraticCurveTo(0, 21, 12, 16); c.quadraticCurveTo(11, 3, 6, -8 + b); c.closePath(); c.fill(); if (p.dark) c.stroke();
   c.fillStyle = '#4a4650'; c.beginPath(); c.moveTo(2, -7 + b); c.quadraticCurveTo(9, 5, 11, 16); c.quadraticCurveTo(7, 18, 4, 18); c.quadraticCurveTo(5, 4, 2, -7 + b); c.fill();
   c.fillStyle = '#d3301f'; c.beginPath(); c.moveTo(-9.5, 3); c.lineTo(9.5, 2); c.lineTo(10, 6.5); c.lineTo(-10.5, 7.5); c.fill();
   // 얼굴과 삿갓
@@ -185,6 +199,9 @@ const ICON = {
   seal: '<rect x="10" y="10" width="44" height="44" rx="5" fill="#d3301f"/><path d="M20 21h24M32 21v22M20 43h24" stroke="#f7ead0" stroke-width="6"/>',
   clone: '<path d="M8 48Q24 8 56 14" stroke="currentColor" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M12 60Q32 26 60 28" stroke="currentColor" stroke-width="7" fill="none" stroke-linecap="round" opacity=".35"/>',
   shield: '<path d="M32 5l23 8q2 32-23 46Q7 45 9 13z" fill="currentColor"/><path d="M32 18v26M21 30h22" stroke="#d3301f" stroke-width="6"/>',
+  tea: '<path d="M8 28h42q0 26-21 26T8 28" fill="currentColor"/><path d="M50 32q12 0 8 9-4 6-13 5" stroke="currentColor" stroke-width="5" fill="none"/><path d="M20 22q-6-7 0-14M32 22q-6-7 0-14" stroke="#d3301f" stroke-width="4" fill="none" stroke-linecap="round"/>',
+  dew: '<path d="M6 50Q30 44 58 14Q60 48 30 54Q16 56 6 50Z" fill="currentColor"/><path d="M26 8q12 15 0 21-12-6 0-21" fill="#d3301f"/>',
+  ward: '<rect x="17" y="4" width="30" height="56" rx="2" fill="#e9b64c"/><path d="M24 14h16M32 14v12M22 28h20M26 36l12 0M32 28v24M25 52h14" stroke="#d3301f" stroke-width="4" fill="none"/>',
   heart: '<path d="M32 57Q4 36 9 19q8-16 23 0 15-16 23 0 5 17-23 38" fill="#d3301f"/>',
   drink: '<path d="M10 24h44q0 30-22 30T10 24" fill="currentColor"/><path d="M32 2q10 12 0 18-10-6 0-18" fill="#d3301f"/>',
   reflect: '<path d="M8 32h34" stroke="currentColor" stroke-width="6"/><path d="M58 32L38 18v28z" fill="currentColor"/><path d="M10 10v44" stroke="#d3301f" stroke-width="7"/>',

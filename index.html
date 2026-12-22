@@ -147,7 +147,8 @@ h1,h2{font-family:var(--brush);font-weight:400;margin:0;line-height:1}
 </div></section>
 
 <section id="pick" class="layer dim fade" hidden>
-  <h2>비급을 고르세요</h2>
+  <h2 id="pickT">비급을 고르세요</h2>
+  <p id="pickP"></p>
   <div id="cards"></div>
   <button id="reroll" class="sub"></button>
   <div id="owned"></div>
@@ -177,6 +178,7 @@ h1,h2{font-family:var(--brush);font-weight:400;margin:0;line-height:1}
   <div class="how"><svg viewBox="0 0 76 64"><ellipse cx="38" cy="32" rx="28" ry="23" stroke="#d3301f" stroke-width="6" fill="#d3301f33"/><circle cx="32" cy="33" r="7"/><circle cx="46" cy="28" r="6"/></svg><p><b>봉인.</b> 적을 빙 둘러 그리면 안쪽 전부가 두 배로 다칩니다. 돌장승의 갑옷은 봉인으로만 한 번에 깨집니다.</p></div>
   <div class="how"><svg viewBox="0 0 76 64"><path d="M10 40a28 28 0 0 1 56 0" stroke="#1c1a1e" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M10 40a28 28 0 0 1 20 -26" stroke="#d3301f" stroke-width="8" fill="none" stroke-linecap="round"/></svg><p><b>먹물.</b> 검객을 두른 고리가 남은 먹입니다. 먹만큼만 길게 그을 수 있고, 적을 베면 조금 돌아옵니다.</p></div>
   <div class="how"><svg viewBox="0 0 76 64"><g fill="#1c1a1e"><circle cx="14" cy="42" r="8"/><circle cx="38" cy="32" r="8"/><circle cx="62" cy="22" r="8"/></g><path d="M2 50L74 14" stroke="#d3301f" stroke-width="4"/></svg><p><b>연참.</b> 한 획에 여럿을 벨수록 점수가 크게 오르고, 맞지 않고 버티면 배율이 5배까지 쌓입니다.</p></div>
+  <div class="how"><svg viewBox="0 0 76 64"><circle cx="14" cy="34" r="10" fill="#e9b64c"/><circle cx="38" cy="34" r="10" fill="#d3301f"/><path d="M66 24a11 11 0 1 0 4 18 9 9 0 0 1-4-18" fill="#24376a"/></svg><p><b>세 회차.</b> 아침, 노을, 밤 순서로 네 계절을 지나고, 회차마다 보스 넷이 모두 다릅니다. 비급은 아침 10권, 노을 15권, 밤 20권까지 지닐 수 있고, 가득 차면 회복만 나옵니다.</p></div>
   <button class="main" data-home>알겠다</button>
 </div></section>
 
@@ -187,9 +189,10 @@ h1,h2{font-family:var(--brush);font-weight:400;margin:0;line-height:1}
   <button class="main" data-home>닫기</button>
 </div></section>
 
-<script src="js/art.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/game.js"></script>
-<script src="js/ui.js"></script>
+<script src="js/art.js?v=2"></script>
+<script src="js/audio.js?v=2"></script>
+<script src="js/game.js?v=2"></script>
+<script src="js/bosses.js?v=2"></script>
+<script src="js/ui.js?v=2"></script>
 </body>
 </html>

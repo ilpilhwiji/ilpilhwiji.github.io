@@ -26,11 +26,24 @@ const UPS = [
   { id: 'reflect', n: '되갚음', max: 2, d: '벤 탄환이 꽃잎이 되어 적을 쫓는다' },
   { id: 'frost', n: '서리', max: 2, d: '봉인과 획에 닿은 적이 느려진다' },
   { id: 'boom', n: '폭묵', max: 3, d: '벤 적이 터지며 주변을 함께 벤다' },
-  { id: 'wave', n: '검기', max: 3, d: '획의 끝에서 초승달 검기가 날아간다' },
-  { id: 'heart', n: '생기', max: 99, d: '체력 2 회복, 최대 체력 +1' }
+  { id: 'wave', n: '검기', max: 3, d: '획의 끝에서 초승달 검기가 날아간다' }
 ];
+// 회복. 권수에 들지 않고 언제든 셋 이상 나온다
+const REST = [
+  { id: 'tea', n: '약차', d: '체력을 3 회복한다', use() { G.hp = Math.min(G.maxhp, G.hp + 3); } },
+  { id: 'dew', n: '새벽이슬', d: '앞으로 세 막을 넘길 때마다 체력 1 회복', use() { G.dew = (G.dew || 0) + 3; } },
+  { id: 'ward', n: '부적', d: '다음 막에서 공격을 두 번 막는다', use() { G.ward = 2; } },
+  { id: 'heart', n: '생기', d: '최대 체력 +1, 체력 1 회복', ok: () => G.maxhp < 10, use() { G.maxhp++; G.hp = Math.min(G.maxhp, G.hp + 1); } }
+];
+const loopOf = s => s / 20 | 0, timeOf = s => loopOf(s) % 3, CAP = [10, 15, 20], bookCap = s => CAP[Math.min(2, loopOf(s))];
+const books = () => UPS.reduce((n, u) => n + U(u.id), 0);
 const NEWS = { 1: ['까막새', '멈칫하면 곧장 날아듭니다'], 2: ['도깨비불', '탄환도 획으로 벨 수 있습니다'], 3: ['폭죽두꺼비', '베면 곧 터집니다. 적 곁에서 베세요'], 5: ['쌍먹', '베면 둘로 갈라집니다'], 10: ['돌장승', '빙 둘러 봉인하면 갑옷이 깨집니다'], 12: ['한 쌍의 탈', '각시와 양반, 한 획에 둘 다 베어야 합니다'] };
-const BOSS = [['먹두꺼비 왕', 'king', 16, 44], ['못의 이무기', 'imugi', 46, 22], ['아홉 꼬리', 'fox', 46, 28], ['달 삼킨 범', 'tiger', 68, 40]];
+// 이름, 종류, 체력, 크기, 귀띔. 아침 넷, 노을 넷, 밤 넷
+const BOSS = [
+  ['먹두꺼비 왕', 'king', 16, 44, '뛰어내릴 자리를 피하세요'], ['못의 이무기', 'imugi', 46, 22, '몸통을 여러 번 베세요'], ['아홉 꼬리', 'fox', 46, 28, '이마에 붉은 점이 진짜입니다'], ['달 삼킨 범', 'tiger', 68, 40, '붉은 길에서 비켜서세요'],
+  ['연지거미', 'spider', 68, 36, '거미줄 사이가 살길입니다'], ['자라 대왕', 'jara', 66, 42, '봉인으로 뒤집으세요'], ['허수아비 장군', 'scare', 104, 32, '낫이 도는 쪽을 보세요'], ['불가사리', 'bulga', 130, 44, '벽에 부딪힌 뒤가 기회입니다'],
+  ['그슨대', 'geusen', 138, 30, '커지기 전에 봉인하세요'], ['물귀신', 'mul', 150, 30, '한자리에 머물지 마세요'], ['도깨비 대장', 'dokk', 185, 40, '감투를 써도 그림자는 남습니다'], ['그림자 붓', 'shadow', 280, 26, '나처럼 획을 긋는 마지막 적']
+];
 
 const G = { mode: 'title', t: 0, foes: [], bul: [], pet: [], haz: [], parts: [], texts: [], trails: [], burns: [], clones: [], waves: [], spawns: [], doom: [], queue: [], U: {}, hero: { x: 200, y: 400, face: 1 }, stop: 0, shake: 0, flash: 0, ts: 1 };
 const hero = G.hero, U = k => G.U[k] || 0;
@@ -58,22 +71,22 @@ function glaze(a) { pc.save(); pc.setTransform(1, 0, 0, 1, 0, 0); pc.globalAlpha
 // ───── 판 진행
 const inkMax = () => G.brush.ink * (1 + .2 * U('ink')), strokeW = () => G.brush.w + 6 * U('width'), power = () => G.brush.dmg + U('dmg');
 function newRun(brush, diff) {
-  Object.assign(G, { brush: BRUSH[brush], diff: DIFF[diff], di: diff, U: {}, score: 0, kills: 0, best: 0, streak: 0, maxhp: BRUSH[brush].hp + DIFF[diff].hp, rerolls: 2, time: 0, won: false });
+  Object.assign(G, { brush: BRUSH[brush], diff: DIFF[diff], di: diff, U: {}, score: 0, kills: 0, best: 0, streak: 0, maxhp: BRUSH[brush].hp + DIFF[diff].hp, rerolls: 2, time: 0, dew: 0, ward: 0 });
   G.hp = G.maxhp; startStage(0);
 }
 function clearField() { for (const k of ['foes', 'bul', 'pet', 'haz', 'parts', 'texts', 'trails', 'burns', 'clones', 'waves', 'spawns', 'doom', 'queue']) G[k].length = 0; G.bossE = null; drawP = dash = null; }
 function startStage(s) {
-  G.stage = s; const ch = (s / 5 | 0) % 4, wi = s % 5; clearField(); G.fresh = false;
+  G.stage = s; const ch = (s / 5 | 0) % 12, wi = s % 5; clearField(); G.fresh = false;
   if (sceneK !== ch || (wi === 0 && G.mode !== 'title')) scene(ch); else glaze(.3);
-  G.mode = 'play'; G.ink = inkMax(); G.shield = U('shield'); G.end = 0; G.next = 1; G.tut = 0; G.inv = 1.2;
+  G.mode = 'play'; G.ink = inkMax(); G.shield = U('shield') + (G.ward || 0); G.end = 0; G.next = 1; G.tut = 0; G.inv = 1.2;
   hero.x = W / 2; hero.y = H * .62; hero.sc = Array.from({ length: 7 }, () => ({ x: hero.x, y: hero.y }));
-  if (wi === 4) { const b = BOSS[ch]; G.queue = []; setTimeoutG(1.1, () => spawnBoss(ch)); UI.banner(b[0], '이 장의 주인'); Snd.gong(); }
+  if (wi === 4) { const b = BOSS[ch]; G.queue = []; setTimeoutG(1.1, () => spawnBoss(ch)); UI.banner(b[0], b[4]); Snd.gong(); }
   else {
     G.queue = buildWave(s);
     if (s === 0 && !UI.save.tut) { G.tut = 1; G.queue = []; tutorial(1); }
-    if (wi === 0) { UI.banner(P.n, P.sub); Snd.gong(); } else if (NEWS[s]) UI.banner(NEWS[s][0], NEWS[s][1]); else UI.banner(`${wi + 1}막`, '');
+    if (wi === 0) { UI.banner(`${TIME[timeOf(s)]} ${P.n}`, P.sub); Snd.gong(); } else if (NEWS[s]) UI.banner(NEWS[s][0], NEWS[s][1]); else UI.banner(`${wi + 1}막`, '');
   }
-  Snd.music(wi === 4 ? 2 : 1, ch); UI.checkpoint(); UI.hud(true);
+  Snd.music(wi === 4 ? 2 : 1, ch % 4); UI.checkpoint(); G.ward = 0; UI.hud(true);
 }
 const timers = []; function setTimeoutG(t, f) { timers.push({ t, f, s: G.stage }); }
 function tutorial(n) {
@@ -108,8 +121,8 @@ function spawnSquad(sq) {
 const spawnAt = (t, x, y, o) => G.spawns.push({ t, x, y, d: .7, k: 0, o });
 const STAT = { blob: [13, 1, 34, 10], crow: [12, 1, 62, 15], wisp: [12, 1, 30, 20], toad: [16, 1, 26, 15], split: [16, 1, 28, 15], totem: [22, 2, 20, 60], mask: [16, 1, 40, 30] };
 function mk(t, x, y, o = {}) {
-  const st = STAT[t], loop = G.stage / 20 | 0;
-  const e = { k: t, x, y, r: st[0], hp: st[1] + loop, v: st[2] * (1 + Math.min(G.stage, 40) * .022) * G.diff.sp * rnd(.88, 1.12), pt: st[3], t: R() * 9, seed: R() * 9, c: P.ink, dx: 1, a: 0, st: 0, tm: rnd(1, 2.4), hitT: 0, slow: 0, ...o };
+  const st = STAT[t], loop = G.stage / 20 | 0, tough = loop < 1 ? 0 : loop < 3 ? (st[1] > 1 || !/blob|crow|split/.test(t) || loop > 1 ? 1 : 0) : loop - 1;
+  const e = { k: t, x, y, r: st[0], hp: st[1] + tough, v: st[2] * (1 + Math.min(G.stage, 40) * .022) * G.diff.sp * rnd(.88, 1.12), pt: st[3], t: R() * 9, seed: R() * 9, c: P.ink, dx: 1, a: 0, st: 0, tm: rnd(1, 2.4), hitT: 0, slow: 0, ...o };
   e.max = e.hp; if (t === 'totem') { e.armor = 3 + loop; }
   if (o.link) { o.link[o.side] = e; }
   G.foes.push(e); return e;
@@ -158,10 +171,11 @@ const petal = (x, y) => { if (G.pet.length < 40) { const a = R() * TAU; G.pet.pu
 
 // ───── 피해
 function hurt(e, d, o) {
-  if (e.gone || e.doom || e.down > 0 || (e.k === 'toad' && e.st) || (e.z || 0) > 26) return;
+  if (e.gone || e.doom || e.hide || e.down > 0 || (e.k === 'toad' && e.st) || (e.z || 0) > 26) return;
   if (e.sealOnly && !o.seal) { text(e.x, e.y - 24, '빙 둘러 그리기', 15); return; }
   if (U('frost')) e.slow = 1 + U('frost');
   if (e.armor) { e.hitT = .12; if (!o.seal) { e.armor = Math.max(0, e.armor - d); Snd.clang(); spark(e.x, e.y, '#fff6e4', 7); G.stop = Math.max(G.stop, .03); if (!e.armor) { text(e.x, e.y - 40, '갑옷 파괴', 19); G.shake = 5; } return; } e.armor = 0; text(e.x, e.y - 40, '갑옷 파괴', 19); }
+  if (e.k === 'geusen' && o.seal) { e.r = Math.max(30, e.r - 20); text(e.x, e.y - e.r - 30, '작아졌다', 19); }
   e.hp -= d; e.hitT = .13; if (e.boss) { spark(e.x + rnd(-20, 20), e.y + rnd(-20, 20), P.ac, 6); Snd.hit(); G.stop = Math.max(G.stop, .035); text(e.x + rnd(-24, 24), e.y - e.r - 14, String(Math.max(1, Math.round(d * 10))), 20); }
   if (e.hp > 0) return;
   if (e.k === 'toad') { e.st = 1; e.tm = .85; Snd.warn(); return; }
@@ -205,7 +219,7 @@ const ring = (x, y, max, v = 190) => { G.haz.push({ k: 'ring', x, y, r: 26, max,
 // ───── 보스
 let eid = 1;
 function spawnBoss(ch) {
-  const [n, k, hp, r] = BOSS[ch], loop = G.stage / 20 | 0, h = hp * (1 + loop * .9) * (G.di === 0 ? .8 : 1);
+  const [n, k, hp, r] = BOSS[ch], over = Math.max(0, (G.stage / 20 | 0) - 2), h = hp * (1 + over * .9) * (G.di === 0 ? .8 : 1);
   const b = { k, boss: 1, id: eid++, x: W / 2, y: H * .24, r, hp: h, max: h, t: 0, seed: 1, c: P.ink, dx: 1, a: Math.PI / 2, st: 0, hitT: 0, slow: 0, pt: 500 + ch * 300, tm: 1.2, name: n };
   if (k === 'imugi') { b.x = -60; b.y = H * .3; b.a = 0; b.tr = []; b.segs = Array.from({ length: 13 }, (_, i) => ({ x: -60, y: b.y, r: 15 - i * .75 })); b.spd = 130; }
   b.ai = AI[k](b); G.bossE = b; G.foes.push(b); splat(b.x, b.y, b.c, 30); G.shake = 8; Snd.boom(); UI.hud(true);
@@ -323,14 +337,14 @@ function stepFoe(e, dt) {
     for (const f of G.foes) if (f !== e && !f.boss && !f.still) { const ex = e.x - f.x, ey = e.y - f.y, q = ex * ex + ey * ey, m = (e.r + f.r) * .95; if (q < m * m && q > .01) { const l = Math.sqrt(q); e.x += ex / l * (m - l) * 3 * dt; e.y += ey / l * (m - l) * 3 * dt; } }
     e.x = clamp(e.x, 8, W - 8); e.y = clamp(e.y, H * .1, H - 12);
   }
-  if ((e.z || 0) < 26 && d < e.r * .85 + 8 && !e.still) wound();
+  if ((e.z || 0) < 26 && !e.hide && d < e.r * .85 + 8 && !e.still) wound();
 }
 function blast(e) { G.haz.push({ k: 'puff', x: e.x, y: e.y, r: 80, t: 0, d: .35, big: 1 }); Snd.boom(); G.shake = 10; burst(e, 1); for (const f of [...G.foes]) if (!f.gone && !f.doom && dist(f, e) < 80 + f.r) hurt(f, 3, { seal: 1 }); if (dist(hero, e) < 74) wound(); }
 function stepShots(dt) {
   for (let i = G.bul.length; i--;) { const b = G.bul[i]; b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.x < -20 || b.x > W + 20 || b.y < -20 || b.y > H + 20) { G.bul.splice(i, 1); continue; } if (Math.hypot(b.x - hero.x, b.y - hero.y) < b.r + 8 && G.inv <= 0 && !dash) { G.bul.splice(i, 1); wound(); if (i > G.bul.length) i = G.bul.length; } }
-  for (let i = G.pet.length; i--;) { const p = G.pet[i]; p.t += dt; let t = null, bd = 420; for (const f of G.foes) if (!f.doom && !f.gone && !(f.down > 0) && !f.sealOnly && !(f.k === 'toad' && f.st)) { const d = dist(f, p); if (d < bd) { bd = d; t = f; } } if (t && p.t > .2) { const a = Math.atan2(t.y - p.y, t.x - p.x); p.vx += (Math.cos(a) * 330 - p.vx) * Math.min(1, dt * 7); p.vy += (Math.sin(a) * 330 - p.vy) * Math.min(1, dt * 7); if (bd < t.r + 8) { G.pet.splice(i, 1); hurt(t, 1, {}); spark(p.x, p.y, P.f1, 4); continue; } } p.x += p.vx * dt; p.y += p.vy * dt; if (p.t > 3) G.pet.splice(i, 1); }
+  for (let i = G.pet.length; i--;) { const p = G.pet[i]; p.t += dt; let t = null, bd = 420; for (const f of G.foes) if (!f.doom && !f.gone && !f.hide && !(f.down > 0) && !f.sealOnly && !(f.k === 'toad' && f.st)) { const d = dist(f, p); if (d < bd) { bd = d; t = f; } } if (t && p.t > .2) { const a = Math.atan2(t.y - p.y, t.x - p.x); p.vx += (Math.cos(a) * 330 - p.vx) * Math.min(1, dt * 7); p.vy += (Math.sin(a) * 330 - p.vy) * Math.min(1, dt * 7); if (bd < t.r + 8) { G.pet.splice(i, 1); hurt(t, 1, {}); spark(p.x, p.y, P.f1, 4); continue; } } p.x += p.vx * dt; p.y += p.vy * dt; if (p.t > 3) G.pet.splice(i, 1); }
   for (let i = G.waves.length; i--;) { const w = G.waves[i]; w.t += dt; const a = { x: w.x, y: w.y }; w.x += Math.cos(w.a) * 560 * dt; w.y += Math.sin(w.a) * 560 * dt; sweep(a, w, 17, 1, w.set); if (w.t > .55) G.waves.splice(i, 1); }
-  for (let i = G.haz.length; i--;) { const h = G.haz[i]; h.t += dt; if (h.k === 'ring') { h.r += h.v * dt; if (Math.abs(dist(h, hero) - h.r) < 9) wound(); if (h.r > h.max) h.t = 99; } else if (h.k === 'line' && !h.soft && h.t > h.fuse && h.t < h.fuse + .14 && segD(hero.x, hero.y, { x: h.x0, y: h.y0 }, { x: h.x1, y: h.y1 }) < h.w + 5) wound(); if (h.t >= h.d) G.haz.splice(i, 1); }
+  for (let i = G.haz.length; i--;) { const h = G.haz[i]; h.t += dt; if (h.k === 'ring') { h.r += h.v * dt; if (Math.abs(dist(h, hero) - h.r) < 9) wound(); if (h.r > h.max) h.t = 99; } else if (h.k === 'line' && !h.soft && h.t > h.fuse && h.t < h.fuse + .14 && segD(hero.x, hero.y, { x: h.x0, y: h.y0 }, { x: h.x1, y: h.y1 }) < h.w + 5) wound(); else if (h.k === 'drop' && h.t > h.fuse) { if (!h.on) { h.on = 1; spark(h.x, h.y, P.ink, 5); } if (h.t < h.fuse + .12 && dist(h, hero) < h.r) wound(); } if (h.t >= h.d) G.haz.splice(i, 1); }
   for (let i = G.burns.length; i--;) { const b = G.burns[i]; b.t += dt; if ((b.tick -= dt) <= 0) { b.tick = .45; for (const e of [...G.foes]) if (!e.gone && !e.doom && b.pts.some((p, j) => j % 2 === 0 && Math.hypot(p.x - e.x, p.y - e.y) < e.r + 12)) hurt(e, e.boss ? .4 : 1, {}); } if (b.t > b.d) G.burns.splice(i, 1); }
   for (let i = G.clones.length; i--;) { const c = G.clones[i]; if ((c.w -= dt) > 0) continue; const to = Math.min(c.pts.length - 1, c.i + 150 * dt); while (c.i < to) { const a = c.pts[Math.floor(c.i)]; c.i = Math.min(Math.floor(c.i) + 1, c.pts.length - 1); sweep(a, c.pts[c.i], 12, 1, c.set); if (c.i >= to) break; } if (c.i >= c.pts.length - 1) { G.trails.push({ pts: c.pts, t: .15, d: .5, w: 14 }); G.clones.splice(i, 1); } }
 }
@@ -395,6 +409,7 @@ function drawHaz() {
   for (const h of G.haz) {
     if (h.k === 'ring') { const a = clamp((h.max - h.r) / 70, .15, 1); cx.globalAlpha = a; cx.strokeStyle = P.ink; cx.lineWidth = 11; cx.beginPath(); cx.arc(h.x, h.y, h.r, 0, TAU); cx.stroke(); cx.strokeStyle = P.ac; cx.lineWidth = 4; cx.beginPath(); cx.arc(h.x, h.y, h.r + 5, 0, TAU); cx.stroke(); }
     else if (h.k === 'line') { const u = clamp(h.t / h.fuse, 0, 1), on = h.t > h.fuse; cx.lineCap = 'butt'; cx.globalAlpha = on ? 1 - (h.t - h.fuse) / .22 : .16 + u * .16; if (on && h.soft) { cx.globalAlpha = 1; continue; } cx.strokeStyle = on ? P.ink : P.ac; cx.lineWidth = h.w * 2; cx.beginPath(); cx.moveTo(h.x0, h.y0); cx.lineTo(h.x1, h.y1); cx.stroke(); if (!on) { cx.globalAlpha = .75; cx.lineWidth = 3; cx.beginPath(); cx.moveTo(h.x0, h.y0); cx.lineTo(lerp(h.x0, h.x1, u), lerp(h.y0, h.y1, u)); cx.stroke(); } }
+    else if (h.k === 'drop') { const u = clamp(h.t / h.fuse, 0, 1), on = h.t > h.fuse, v = on ? 1 - (h.t - h.fuse) / .28 : 1; cx.globalAlpha = on ? v * .9 : .2 + u * .14; cx.fillStyle = on ? P.ink : P.ac; cx.beginPath(); cx.arc(h.x, h.y, h.r, 0, TAU); cx.fill(); cx.globalAlpha = v * .9; cx.strokeStyle = P.ac; cx.lineWidth = 3; cx.beginPath(); cx.arc(h.x, h.y, h.r * (on ? 1 : u), 0, TAU); cx.stroke(); if (h.hand && on) { cx.fillStyle = '#dff3ec'; cx.strokeStyle = '#1c1a1e'; cx.lineWidth = 1.5; const y = h.y - 26 * v; for (let i = -2; i < 3; i++) { cx.beginPath(); cx.ellipse(h.x + i * 7, y - 14 + Math.abs(i) * 4, 3.6, 13, i * .16, 0, TAU); cx.fill(); cx.stroke(); } cx.beginPath(); cx.ellipse(h.x, y + 4, 15, 13, 0, 0, TAU); cx.fill(); cx.stroke(); } if (h.seal) { cx.fillStyle = on ? '#fff6e4' : P.ac; cx.font = '60px "East Sea Dokdo",serif'; cx.textAlign = 'center'; cx.fillText('봉', h.x, h.y + 22); } }
     else if (h.k === 'spot') { cx.globalAlpha = .28; cx.fillStyle = P.ac; cx.beginPath(); cx.ellipse(h.x, h.y, h.r, h.r * .45, 0, 0, TAU); cx.fill(); }
     else { const u = h.t / h.d; cx.globalAlpha = 1 - u; cx.fillStyle = h.big ? '#ffb23e' : P.ink; blob(cx, h.x, h.y, h.r * (.5 + u * .6), h.x, G.t, .12); cx.fill(); if (h.big) { cx.fillStyle = P.ac; blob(cx, h.x, h.y, h.r * (.3 + u * .4), h.x + 2, G.t, .16); cx.fill(); } }
     cx.globalAlpha = 1;
@@ -412,7 +427,7 @@ function ghost() {
   const e = pts[pts.length - 1]; cx.globalAlpha = .9; cx.fillStyle = '#fff6e4'; cx.strokeStyle = '#1c1a1e'; cx.lineWidth = 2.5; cx.beginPath(); cx.arc(e.x, e.y, 13, 0, TAU); cx.fill(); cx.stroke(); cx.globalAlpha = 1;
 }
 const air = Array.from({ length: 16 }, () => ({ x: R(), y: R(), s: rnd(.5, 1.2), a: R() * 6 }));
-function ambient() { if (calm) return; for (const a of air) { const y = ((a.y + G.t * .022 * a.s) % 1.05) * H, x = ((a.x + G.t * .012 * a.s + Math.sin(G.t * .7 + a.a) * .03 + 1) % 1) * W; cx.save(); cx.globalAlpha = .55; cx.translate(x, y); cx.rotate(G.t * a.s + a.a); cx.fillStyle = sceneK === 3 ? '#fff' : sceneK === 1 ? P.sun : sceneK < 0 ? '#e8412c' : P.f1; cx.beginPath(); cx.ellipse(0, 0, 3.4 * a.s, (sceneK === 3 ? 3.4 : 1.9) * a.s, 0, 0, TAU); cx.fill(); cx.restore(); } }
+function ambient() { if (calm) return; for (const a of air) { const y = ((a.y + G.t * .022 * a.s) % 1.05) * H, x = ((a.x + G.t * .012 * a.s + Math.sin(G.t * .7 + a.a) * .03 + 1) % 1) * W; cx.save(); cx.globalAlpha = .55; cx.translate(x, y); cx.rotate(G.t * a.s + a.a); cx.fillStyle = sceneK % 4 === 3 ? '#fff' : sceneK % 4 === 1 ? P.sun : sceneK < 0 ? '#e8412c' : P.f1; cx.beginPath(); cx.ellipse(0, 0, 3.4 * a.s, (sceneK % 4 === 3 ? 3.4 : 1.9) * a.s, 0, 0, TAU); cx.fill(); cx.restore(); } }
 function renderTitle() {
   ambient(); const s = clamp(Math.min(W, H * .62) / 190, 1.4, 2.6), x = titleSpot.x, y = titleSpot.y - 17 * s;
   const sc = Array.from({ length: 9 }, (_, i) => ({ x: x + 2 - i * 11 * s * .6, y: y - 5 * s + Math.sin(G.t * 2.6 - i * .75) * i * 1.5 + i * .8 })); drawHero(cx, x, y, { t: G.t * .6, p: PAL[0], s, scarf: sc });
