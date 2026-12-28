@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>숙면을 위한 잡생각참기</title>
-<meta name="claude:search" content="휴대폰용 방패 막기 웹게임. 침대에 누워 자려는 사람의 머릿속 자명종 시계판 한가운데에서, '딱 한 곡만' 같은 번뇌 탄막을 떠 있는 방패로 막는다. 유형마다 색과 모양이 다르고, 여러 번 막는 탄과 맞은편에서 다시 오는 탄도 있다. 맞으면 다크서클 낀 주인공이 휴대폰을 만지는 화면, 5분을 버티면 아침 엔딩. 시작 전 게임 방법 칸에서 조작법과 번뇌 종류를 볼 수 있고, 기록을 SNS에 공유할 수 있다. 밤 침실을 평면 일러스트로 그린 탄막 생존 아케이드, bullet shield survival game.">
+<meta name="claude:search" content="휴대폰용 방패 막기 웹게임. 침대에 누워 자려는 사람의 머릿속 자명종 시계판 한가운데에서, '딱 한 곡만' 같은 번뇌 탄막을 떠 있는 방패로 막는다. 유형마다 색과 모양이 다르고, 여러 번 막는 탄과 맞은편에서 다시 오는 탄도 있다. 맞으면 다크서클 낀 주인공이 휴대폰을 만지는 화면, 5분을 버티면 아침 엔딩. 시작 전 게임 방법 칸에서 조작법과 번뇌 종류를 볼 수 있고, 기록을 SNS에 공유할 수 있다. 초침이 움직일 때마다 기계식 시계의 째깍 소리가 난다. 밤 침실을 평면 일러스트로 그린 탄막 생존 아케이드, bullet shield survival game.">
 <meta name="description" content="자려고 누웠는데 딱 한 곡만? 날아오는 잡생각을 방패로 막고 5분을 버티세요.">
 <meta property="og:title" content="숙면을 위한 잡생각참기">
 <meta property="og:description" content="자려고 누웠는데 딱 한 곡만? 날아오는 잡생각을 방패로 막고 5분을 버티세요.">
@@ -379,7 +379,7 @@ function bed(c,open,m,z=0){
 const peek=()=>{if(still)return 1;const q=clock%4.6;return q<.16?abs(q-.08)/.08:1};
 
 /* ── 상태 ── *//* ── 상태 ── */
-let mode='title',t=0,last=0,clock=0,shield=-.45,aim=-.45,bullets=[],bits=[],tags=[],queue=[],wait=0,lastA=0,pulse=0,lit=0,killer='',kill='one',moved=0,tagAt=-9,zt=0,pad=0,bigSeen=false,backSeen=false,shown='',from=0;
+let mode='title',t=0,last=0,clock=0,shield=-.45,aim=-.45,bullets=[],bits=[],tags=[],queue=[],wait=0,lastA=0,pulse=0,lit=0,killer='',kill='one',moved=0,tagAt=-9,zt=0,pad=0,bigSeen=false,backSeen=false,shown='',from=0,sec=-1;
 const bag={};
 const think=k=>{if(!bag[k]||!bag[k].length)bag[k]=TYPES[k].w.slice().sort(()=>random()-.5);return bag[k].pop()};
 
@@ -418,6 +418,7 @@ function step(dt){
   shield+=angDiff(aim,shield)*(1-Math.exp(-dt*32));
   if(mode==='play'){
     t+=dt;wait-=dt;
+    if(Math.floor(t)!==sec){sec=Math.floor(t);tick(sec)} // 초침이 움직이는 순간
     while(wait<=0){if(!queue.length)queue=pattern();const e=queue.shift();spawn(e);if(!queue.length)queue=pattern();wait+=queue[0].dt}
     const v=CFG.speed(t);
     for(const b of bullets){
@@ -599,6 +600,23 @@ function tone(f,len,vol,at=0){
   o.type='triangle';o.frequency.value=f;v.gain.setValueAtTime(0,s);v.gain.linearRampToValueAtTime(vol,s+.006);v.gain.exponentialRampToValueAtTime(.0001,s+len);
   o.connect(v).connect(ac.destination);o.start(s);o.stop(s+len);
 }
+// 기계식 시계의 초침 소리: 톱니가 걸리고, 밀리고, 멈추는 세 번의 작은 충돌에 금속과 탁자의 울림을 더함
+const TICK=.4; // 째깍 소리 크기
+let ticks=null;
+function makeTicks(){
+  const sr=ac.sampleRate,n=sr*.24|0;
+  return[1,.84].map(p=>{ // 틱, 톡
+    const b=ac.createBuffer(1,n,sr),d=b.getChannelData(0);let top=0;
+    for(const [at,amp] of[[0,.42],[.01,.26],[.024,1]]){const s0=at*sr|0;
+      for(let i=s0;i<n;i++){const s=(i-s0)/sr,ring=(f,q,v)=>v*sin(TAU*f*p*s)*Math.exp(-s*q);
+        d[i]+=amp*((random()*2-1)*.5*Math.exp(-s*850)+ring(2350,170,.32)+ring(3870,240,.22)+ring(6150,360,.12)+ring(980,95,.2)+ring(410,75,.14))}}
+    for(let i=0;i<n;i++)top=max(top,abs(d[i]));for(let i=0;i<n;i++)d[i]*=min(1,(n-i)/(sr*.02))/top;
+    return b});
+}
+function tick(i){
+  if(!sound||!ac)return;ticks=ticks||makeTicks();
+  const o=ac.createBufferSource(),v=ac.createGain();o.buffer=ticks[i%2];v.gain.value=TICK*(.94+random()*.12);o.connect(v).connect(ac.destination);o.start();
+}
 const buzz=p=>{try{sound&&navigator.vibrate&&navigator.vibrate(p)}catch{}};
 $('snd').setAttribute('aria-pressed',sound);
 $('snd').onclick=()=>{sound=!sound;$('snd').setAttribute('aria-pressed',sound);try{localStorage.setItem('one-song-sound',sound?1:0)}catch{};wake();tone(523,.16,.09)};
@@ -606,7 +624,7 @@ $('snd').onclick=()=>{sound=!sound;$('snd').setAttribute('aria-pressed',sound);t
 /* ── 화면 전환 ── */
 const dur=s=>(s>=60?`${s/60|0}분 `:'')+`${s%60|0}초`;
 function begin(){
-  wake();from=mode==='over'?1:0;mode='dive';zt=0;t=0;bullets=[];bits=[];tags=[];queue=[];wait=.45;pad=0;bigSeen=backSeen=false;tagAt=-9;stick=null;keys=0;lastA=random()*TAU;
+  wake();from=mode==='over'?1:0;mode='dive';zt=0;t=0;sec=-1;bullets=[];bits=[];tags=[];queue=[];wait=.45;pad=0;bigSeen=backSeen=false;tagAt=-9;stick=null;keys=0;lastA=random()*TAU;
   $('title').hidden=$('over').hidden=$('dawn').hidden=true;$('snd').hidden=false;tone(262,.5,.08);tone(196,.7,.08,.18);
 }
 function showOver(){
